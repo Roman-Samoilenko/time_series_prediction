@@ -1,0 +1,40 @@
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+.venv/
+env.bak/
+script.py
+venv.bak/
+
+# Data & Models
+data/
+*.csv
+*.parquet
+*.joblib
+*.pkl
+*.pickle
+trained_models/
+
+# Build & Distribution
+build/
+dist/
+*.egg-info/
+poetry.lock
+
+# Logs
+*.log
+logs/
+
+# Environment variables
+.env

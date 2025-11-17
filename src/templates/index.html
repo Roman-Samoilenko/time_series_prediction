@@ -1,0 +1,273 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="max-w-6xl mx-auto">
+    <h1 class="text-3xl font-bold text-gray-800 mb-2">Time Series Forecasting</h1>
+    <p class="text-gray-600 mb-8">Select dimensions to forecast sales using stacking ensemble</p>
+
+    <!-- Selection Form -->
+    <div class="bg-white rounded-lg shadow-md p-6 mb-8">
+        <h2 class="text-xl font-semibold mb-4">Time Series Selection</h2>
+        
+        <form method="post" action="/stats">
+            <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 mb-4">
+                {% for dim_name, dim_values in dimensions.items() %}
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">
+                        {{ dim_name|title }}
+                    </label>
+                    <select
+                        name="{{ dim_name }}"
+                        class="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    >
+                        <option value="">All {{ dim_name }}</option>
+                        {% for value in dim_values %}
+                        <option
+                            value="{{ value }}"
+                            {% if current_filters and current_filters.get(dim_name) == value %}selected{% endif %}
+                        >
+                            {{ value }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                {% endfor %}
+            </div>
+
+            <button
+                type="submit"
+                class="bg-gray-600 text-white px-4 py-2 rounded-md hover:bg-gray-700 transition-colors"
+            >
+                Get Statistics
+            </button>
+        </form>
+
+        <!-- Statistics -->
+        {% if stats %}
+        <div class="mt-4 p-4 bg-blue-50 rounded-lg">
+            <h3 class="font-semibold text-lg mb-2">Time Series Statistics</h3>
+            <div class="grid grid-cols-2 md:grid-cols-3 gap-4">
+                <div>
+                    <span class="text-sm text-gray-600">Period:</span>
+                    <div class="font-medium">{{ stats['start_date'] }} to {{ stats['end_date'] }}</div>
+                </div>
+                <div>
+                    <span class="text-sm text-gray-600">Observations:</span>
+                    <div class="font-medium">{{ stats['total_observations'] }}</div>
+                </div>
+                <div>
+                    <span class="text-sm text-gray-600">Total Units:</span>
+                    <div class="font-medium">{{ stats['total_units'] }}</div>
+                </div>
+                <div>
+                    <span class="text-sm text-gray-600">Mean:</span>
+                    <div class="font-medium">{{ "%.2f"|format(stats['mean']) }}</div>
+                </div>
+                <div>
+                    <span class="text-sm text-gray-600">Std Dev:</span>
+                    <div class="font-medium">{{ "%.2f"|format(stats['std']) }}</div>
+                </div>
+                <div>
+                    <span class="text-sm text-gray-600">Range:</span>
+                    <div class="font-medium">{{ stats['min'] }} - {{ stats['max'] }}</div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        {% if error %}
+        <div class="mt-4 p-4 bg-red-50 border border-red-200 rounded-lg">
+            <div class="text-red-700 font-medium">Error: {{ error }}</div>
+        </div>
+        {% endif %}
+
+        <!-- Forecast Configuration -->
+        <form method="post" action="/forecast">
+            <div class="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">
+                        Forecast Horizon (days)
+                    </label>
+                    <input
+                        type="number"
+                        name="forecast_horizon"
+                        value="{{ forecast_params['horizon'] if forecast_params else 30 }}"
+                        min="1" max="180"
+                        class="w-full border border-gray-300 rounded-md px-3 py-2"
+                    >
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">
+                        Test Size
+                    </label>
+                    <input
+                        type="number"
+                        name="test_size"
+                        value="{{ forecast_params['test_size'] if forecast_params else 0.2 }}"
+                        step="0.05" min="0.1" max="0.3"
+                        class="w-full border border-gray-300 rounded-md px-3 py-2"
+                    >
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">
+                        Lags
+                    </label>
+                    <input
+                        type="number"
+                        name="n_lags"
+                        value="{{ forecast_params['n_lags'] if forecast_params else 7 }}"
+                        min="3" max="30"
+                        class="w-full border border-gray-300 rounded-md px-3 py-2"
+                    >
+                </div>
+            </div>
+
+            <!-- Hidden fields to preserve current filters -->
+            {% if current_filters %}
+                {% for dim_name, dim_value in current_filters.items() %}
+                <input type="hidden" name="{{ dim_name }}" value="{{ dim_value }}">
+                {% endfor %}
+            {% endif %}
+
+            <button
+                type="submit"
+                class="mt-6 bg-blue-600 text-white px-6 py-3 rounded-md hover:bg-blue-700 transition-colors"
+            >
+                Generate Forecast
+            </button>
+        </form>
+    </div>
+
+    <!-- Results -->
+    {% if forecast_result %}
+    <div class="bg-white rounded-lg shadow-md p-6">
+        <h2 class="text-xl font-semibold mb-4">Forecast Results</h2>
+
+        <!-- Metrics -->
+        <div class="mb-6">
+            <h3 class="text-lg font-medium mb-3">Model Performance</h3>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <div class="text-center p-3 bg-gray-50 rounded-lg">
+                    <div class="text-sm text-gray-600">MAE</div>
+                    <div class="text-lg font-semibold">
+                        {{ "%.2f"|format(forecast_result.metrics.mae) if forecast_result.metrics.mae else "N/A" }}
+                    </div>
+                </div>
+                <div class="text-center p-3 bg-gray-50 rounded-lg">
+                    <div class="text-sm text-gray-600">RMSE</div>
+                    <div class="text-lg font-semibold">
+                        {{ "%.2f"|format(forecast_result.metrics.rmse) if forecast_result.metrics.rmse else "N/A" }}
+                    </div>
+                </div>
+                <div class="text-center p-3 bg-gray-50 rounded-lg">
+                    <div class="text-sm text-gray-600">R²</div>
+                    <div class="text-lg font-semibold">
+                        {{ "%.3f"|format(forecast_result.metrics.r2) if forecast_result.metrics.r2 else "N/A" }}
+                    </div>
+                </div>
+                <div class="text-center p-3 bg-gray-50 rounded-lg">
+                    <div class="text-sm text-gray-600">MAPE</div>
+                    <div class="text-lg font-semibold">
+                        {{ "%.1f"|format(forecast_result.metrics.mape) if forecast_result.metrics.mape else "N/A" }}%
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Plotly Chart -->
+        <div id="plot-container" style="width:100%; height:500px;"></div>
+
+        <!-- Forecast Table -->
+        <div class="mt-6">
+            <h3 class="text-lg font-medium mb-3">Forecast Details</h3>
+            <div class="overflow-x-auto">
+                <table class="min-w-full bg-white border border-gray-200">
+                    <thead>
+                        <tr class="bg-gray-50">
+                            <th class="px-4 py-2 border-b">Date</th>
+                            <th class="px-4 py-2 border-b">Predicted Units</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% if forecast_values %}
+{% for i in range(forecast_dates|length) %}
+<tr class="hover:bg-gray-50">
+    <td class="px-4 py-2 border-b">{{ forecast_dates[i] }}</td>
+    <td class="px-4 py-2 border-b">{{ "%.1f"|format(forecast_values[i]) }}</td>
+</tr>
+{% endfor %}
+{% endif %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Model Info -->
+        <div class="mt-6 p-4 bg-gray-50 rounded-lg">
+            <h3 class="text-lg font-medium mb-2">Model Information</h3>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    <span class="text-sm text-gray-600">Training Samples:</span>
+                    <div class="font-medium">
+                        {{ forecast_result.training_info.training_samples if forecast_result.training_info.training_samples else "N/A" }}
+                    </div>
+                </div>
+                <div>
+                    <span class="text-sm text-gray-600">Lags Used:</span>
+                    <div class="font-medium">
+                        {{ forecast_result.training_info.n_lags if forecast_result.training_info.n_lags else "N/A" }}
+                    </div>
+                </div>
+                <div>
+                    <span class="text-sm text-gray-600">Model Status:</span>
+                    <div class="font-medium">
+                        {{ "Loaded from cache" if forecast_result.model_loaded else "Trained new" }}
+                    </div>
+                </div>
+                <div>
+                    <span class="text-sm text-gray-600">Filters Applied:</span>
+                    <div class="font-medium text-sm">
+                        {% for k, v in forecast_result.filters_applied.items() %}
+                            {{ k }}: {{ v }}{% if not loop.last %}, {% endif %}
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Create Plotly chart
+        var historicalTrace = {
+    x: {{ historical_dates | tojson }},
+    y: {{ historical_values | tojson }},
+    type: 'scatter',
+    mode: 'lines',
+    name: 'Historical',
+    line: {color: '#10b981', width: 2}
+};
+
+var forecastTrace = {
+    x: {{ forecast_dates | tojson }},
+    y: {{ forecast_values | tojson }},
+    type: 'scatter',
+    mode: 'lines+markers',
+    name: 'Forecast',
+    line: {color: '#3b82f6', width: 2, dash: 'dash'},
+    marker: {size: 6}
+};
+
+        var layout = {
+            title: 'Sales Forecast',
+            xaxis: {title: 'Date', showgrid: true},
+            yaxis: {title: 'Units Sold', showgrid: true},
+            hovermode: 'x unified',
+            showlegend: true,
+            legend: {x: 0, y: 1}
+        };
+
+        Plotly.newPlot('plot-container', [historicalTrace, forecastTrace], layout, {responsive: true});
+    </script>
+    {% endif %}
+</div>
+{% endblock %}
