@@ -77,31 +77,4 @@ class DataService:
         )
         time_series = time_series.reindex(date_range, fill_value=0)
 
-        log.info(
-            f"Final time series: {len(time_series)} days from {time_series.index.min()} to {time_series.index.max()}"
-        )
-        log.info(
-            f"Time series stats: sum={time_series.sum():.0f}, mean={time_series.mean():.2f}, non-zero days={(time_series > 0).sum()}"
-        )
-
         return time_series
-
-    def get_descriptive_stats(self, dimension_filters: dict):
-        """Возвращает статистику"""
-        time_series = self.get_time_series(dimension_filters)
-
-        stats = {
-            "start_date": time_series.index.min().strftime("%Y-%m-%d"),
-            "end_date": time_series.index.max().strftime("%Y-%m-%d"),
-            "total_observations": len(time_series),
-            "mean": float(time_series.mean()),
-            "std": float(time_series.std()),
-            "min": float(time_series.min()),
-            "max": float(time_series.max()),
-            "total_units": int(time_series.sum()),
-        }
-
-        log.info(
-            f"Stats: mean={stats['mean']:.2f}, total={stats['total_units']}, observations={stats['total_observations']}"
-        )
-        return stats

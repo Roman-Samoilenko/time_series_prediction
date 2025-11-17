@@ -7,6 +7,7 @@ class MyLinearRegression(BaseEstimator, RegressorMixin):
 
     def __init__(self, alpha=5.0):
         self.alpha = alpha
+        print(self.alpha)
 
     def fit(self, X, y, sample_weight=None):
         X = np.asarray(X, dtype=np.float64)

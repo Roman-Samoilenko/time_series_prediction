@@ -1,10 +1,97 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <title>Title</title>
-</head>
-<body>
+<div class="card">
+    <h2>Результаты прогнозирования</h2>
 
-</body>
-</html>
+    <!-- Метрики -->
+    <div>
+        <h3>Производительность модели</h3>
+        <div class="metrics-grid">
+            <div class="metric-card">
+                <div class="metric-label">MAE</div>
+                <div class="metric-value">
+                    {{ "%.2f"|format(forecast_result.metrics.mae) if forecast_result.metrics.mae else "N/A" }}
+                </div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-label">RMSE</div>
+                <div class="metric-value">
+                    {{ "%.2f"|format(forecast_result.metrics.rmse) if forecast_result.metrics.rmse else "N/A" }}
+                </div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-label">R²</div>
+                <div class="metric-value">
+                    {{ "%.3f"|format(forecast_result.metrics.r2) if forecast_result.metrics.r2 else "N/A" }}
+                </div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-label">MAPE</div>
+                <div class="metric-value">
+                    {{ "%.1f"|format(forecast_result.metrics.mape) if forecast_result.metrics.mape else "N/A" }}%
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- График Plotly -->
+    {% if plot %}
+    <div id="plots-container" class="plot-container">
+         {{ plot | safe }}
+    </div>
+    {% endif %}
+
+    <!-- Таблица прогнозов -->
+    <div class="table-container">
+        <h3>Детали прогноза</h3>
+        <table>
+            <thead>
+                <tr>
+                    <th>Дата</th>
+                    <th>Прогнозируемые единицы</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if forecast_values %}
+                {% for i in range(forecast_dates|length) %}
+                <tr>
+                    <td>{{ forecast_dates[i] }}</td>
+                    <td>{{ "%.1f"|format(forecast_values[i]) }}</td>
+                </tr>
+                {% endfor %}
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Информация о модели -->
+    <div class="info-box">
+        <h3>Информация о модели</h3>
+        <div class="info-grid">
+            <div class="info-item">
+                <span class="info-label">Обучающих образцов:</span>
+                <div class="info-value">
+                    {{ forecast_result.training_info.training_samples if forecast_result.training_info.training_samples else "N/A" }}
+                </div>
+            </div>
+            <div class="info-item">
+                <span class="info-label">Использовано лагов:</span>
+                <div class="info-value">
+                    {{ forecast_result.training_info.n_lags if forecast_result.training_info.n_lags else "N/A" }}
+                </div>
+            </div>
+            <div class="info-item">
+                <span class="info-label">Статус модели:</span>
+                <div class="info-value">
+                    {{ "Загружена из кеша" if forecast_result.model_loaded else "Обучена заново" }}
+                </div>
+            </div>
+            <div class="info-item">
+                <span class="info-label">Примененные фильтры:</span>
+                <div class="info-value" style="font-size: 0.875rem;">
+                    {% for k, v in forecast_result.filters_applied.items() %}
+                        {{ k }}: {{ v }}{% if not loop.last %}, {% endif %}
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

@@ -10,9 +10,16 @@
 Чтобы мета-модель училась на "честных" предсказаниях базовых моделей,
 которые они не видели во время обучения. Иначе мета-модель переобучится.
 """
+import warnings
 
+warnings.filterwarnings("ignore", category=FutureWarning, module="sklearn")
+from sklearn.ensemble import ExtraTreesRegressor, GradientBoostingRegressor
+from sklearn.linear_model import RidgeCV
+from xgboost import XGBRegressor
+from lightgbm import LGBMRegressor
+from sklearn.neighbors import KNeighborsRegressor
 import numpy as np
-from sklearn.ensemble import GradientBoostingRegressor, RandomForestRegressor
+from sklearn.ensemble import RandomForestRegressor
 from sklearn.model_selection import TimeSeriesSplit
 from sklearn.svm import SVR
 
@@ -45,7 +52,6 @@ class TimeSeriesStacking:
         self.meta_model_alpha = meta_model_alpha
         self.n_splits = n_splits
 
-        # Создаем базовые модели (3 штуки)
         self.base_models = {
             'rf': RandomForestRegressor(
                 n_estimators=100,
@@ -66,7 +72,8 @@ class TimeSeriesStacking:
                 C=10.0,
                 epsilon=0.1,
                 gamma='scale'
-            )
+            ),
+            'knn': KNeighborsRegressor(n_neighbors=3, weights='distance'),
         }
 
         # Мета-модель (она будет учиться комбинировать предсказания базовых моделей)
@@ -179,7 +186,7 @@ class TimeSeriesStacking:
             Финальные предсказания стекинга
         """
         if not self.is_fitted:
-            raise ValueError("Модель не обучена! Сначала вызовите .fit()")
+            raise ValueError("Модель не обучена")
 
         n_samples = X.shape[0]
         n_models = len(self.base_models)
