@@ -16,7 +16,7 @@ from sklearn.ensemble import GradientBoostingRegressor, RandomForestRegressor
 from sklearn.model_selection import TimeSeriesSplit
 from sklearn.svm import SVR
 
-from .my_linear_regression import MyLinearRegression
+from .linear_regression import MyLinearRegression
 
 
 class TimeSeriesStacking:
@@ -204,9 +204,6 @@ class TimeSeriesStacking:
         Это показывает, насколько мета-модель доверяет каждой базовой модели.
         Полезно для понимания, какая модель работает лучше.
         """
-        if not self.is_fitted:
-            raise ValueError("Модель не обучена!")
-
         weights = {
             name: float(coef)
             for name, coef in zip(self.base_models.keys(), self.meta_model.coef_, strict=False)

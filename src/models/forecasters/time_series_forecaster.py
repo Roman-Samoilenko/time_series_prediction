@@ -6,7 +6,7 @@ import numpy as np
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 from sklearn.preprocessing import StandardScaler
 
-from .my_stacking import TimeSeriesStacking
+from src.models.base.stacking_ensemble import TimeSeriesStacking
 
 log = logging.getLogger("uvicorn.error")
 
@@ -24,7 +24,6 @@ class TimeSeriesStackingForecaster:
 
     def __init__(
             self,
-            base_models: list[str] = None,  # Игнорируется, т.к. список моделей фиксирован в ManualTimeSeriesStacking
             meta_model_alpha: float = 1.0,
             models_dir: str = "trained_models"
     ):
@@ -32,11 +31,14 @@ class TimeSeriesStackingForecaster:
         self.models_dir = Path(models_dir)
         self.models_dir.mkdir(exist_ok=True)
 
-        # Наш ручной стекинг вместо sklearn StackingRegressor
         self.stacking_model = None
         self.scaler = StandardScaler()
         self.is_fitted = False
         self.n_lags = None
+
+        self.model_path = self.models_dir / f"model_stacking.joblib"
+        self.scaler_path = self.models_dir / f"model_scaler.joblib"
+        self.metadata_path = self.models_dir / f"model_metadata.joblib"
 
     def create_features(self, time_series: np.ndarray, n_lags: int = 7):
         """
@@ -118,9 +120,6 @@ class TimeSeriesStackingForecaster:
         self.is_fitted = True
         self.n_lags = n_lags
 
-        log.info("✓ Обучение завершено успешно")
-
-        # Получаем веса мета-модели (для отладки)
         try:
             weights = self.stacking_model.get_meta_weights()
             log.info(f"Веса мета-модели: {weights}")
@@ -254,58 +253,45 @@ class TimeSeriesStackingForecaster:
 
         return metrics
 
-    def save_model(self, model_name: str):
+    def save_model(self):
         """Сохраняет обученную модель на диск."""
         if not self.is_fitted:
             log.error("Нельзя сохранить необученную модель")
             raise ValueError("Модель должна быть обучена перед сохранением")
 
-        model_path = self.models_dir / f"{model_name}_stacking.joblib"
-        scaler_path = self.models_dir / f"{model_name}_scaler.joblib"
-        metadata_path = self.models_dir / f"{model_name}_metadata.joblib"
-
         try:
-            joblib.dump(self.stacking_model, model_path)
-            joblib.dump(self.scaler, scaler_path)
+            joblib.dump(self.stacking_model, self.model_path)
+            joblib.dump(self.scaler, self.scaler_path)
             joblib.dump({
                 "n_lags": self.n_lags,
                 "meta_model_alpha": self.meta_model_alpha
-            }, metadata_path)
+            }, self.metadata_path)
 
-            log.info(f"✓ Модель сохранена: {model_path}")
+            log.info(f"Модель сохранена")
 
             return {
-                "model_path": str(model_path),
-                "scaler_path": str(scaler_path),
-                "metadata_path": str(metadata_path)
+                "model_path": str(self.model_path),
+                "scaler_path": str(self.scaler_path),
+                "metadata_path": str(self.metadata_path)
             }
         except Exception as e:
             log.error(f"Ошибка сохранения модели: {e}")
             raise
 
-    def load_model(self, model_name: str):
-        """Загружает сохраненную модель с диска."""
-        model_path = self.models_dir / f"{model_name}_stacking.joblib"
-        scaler_path = self.models_dir / f"{model_name}_scaler.joblib"
-        metadata_path = self.models_dir / f"{model_name}_metadata.joblib"
-
-        if not model_path.exists():
-            log.error(f"Модель не найдена: {model_path}")
-            raise FileNotFoundError(f"Модель не найдена: {model_path}")
-
+    def load_model(self):
         try:
-            self.stacking_model = joblib.load(model_path)
-            self.scaler = joblib.load(scaler_path)
-            metadata = joblib.load(metadata_path)
+            self.stacking_model = joblib.load(self.model_path)
+            self.scaler = joblib.load(self.scaler_path)
+            metadata = joblib.load(self.metadata_path)
 
             self.n_lags = metadata["n_lags"]
             self.meta_model_alpha = metadata["meta_model_alpha"]
             self.is_fitted = True
 
-            log.info(f"✓ Модель загружена: {model_path}")
+            log.info(f"✓ Модель загружена: {self.model_path}")
 
             return {
-                "model_loaded": str(model_path),
+                "model_loaded": str(self.model_path),
                 "n_lags": self.n_lags
             }
         except Exception as e:
