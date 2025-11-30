@@ -1,5 +1,4 @@
 import logging
-from typing import Optional
 
 from fastapi import APIRouter, Form, Request
 from fastapi.templating import Jinja2Templates
@@ -14,19 +13,18 @@ templates = Jinja2Templates(directory="src/templates")
 data_service = DataService()
 forecasting_service = ForecastingService(data_service)
 
-log = logging.getLogger("uvicorn.error")
+log = logging.getLogger(__name__)
 
 
 def get_filters_from_form(
-        brand: Optional[str] = None,
-        segment: Optional[str] = None,
-        category: Optional[str] = None,
-        channel: Optional[str] = None,
-        region: Optional[str] = None,
-        pack_type: Optional[str] = None,
-        sku: Optional[str] = None,
-) -> dict:
-    """Собирает фильтры из формы, убирая пустые значения"""
+    brand: str | None = None,
+    segment: str | None = None,
+    category: str | None = None,
+    channel: str | None = None,
+    region: str | None = None,
+    pack_type: str | None = None,
+    sku: str | None = None,
+) -> dict[str, str]:
     filters = {
         "brand": brand,
         "segment": segment,
@@ -41,7 +39,6 @@ def get_filters_from_form(
 
 @router.get("/")
 async def read_root(request: Request):
-    """Главная страница с формой прогнозирования"""
     dimensions = data_service.get_available_dimensions()
     return templates.TemplateResponse(
         "index.html",
@@ -51,28 +48,28 @@ async def read_root(request: Request):
         },
     )
 
+
 @router.post("/forecast")
 async def create_forecast(
-        request: Request,
-        brand: Optional[str] = Form(None),
-        segment: Optional[str] = Form(None),
-        category: Optional[str] = Form(None),
-        channel: Optional[str] = Form(None),
-        region: Optional[str] = Form(None),
-        pack_type: Optional[str] = Form(None),
-        sku: Optional[str] = Form(None),
-        forecast_horizon: int = Form(30),
-        test_size: float = Form(0.2),
-        meta_model_alpha: float = Form(5.0),
-        n_lags: int = Form(7),
-        force_retrain: bool = Form(False),
+    request: Request,
+    brand: str | None = Form(None),
+    segment: str | None = Form(None),
+    category: str | None = Form(None),
+    channel: str | None = Form(None),
+    region: str | None = Form(None),
+    pack_type: str | None = Form(None),
+    sku: str | None = Form(None),
+    forecast_horizon: int = Form(30),
+    test_size: float = Form(0.2),
+    meta_model_alpha: float = Form(5.0),
+    n_lags: int = Form(7),
+    force_retrain: bool = Form(False),
 ):
-    """HTMX endpoint для создания прогноза"""
     dimension_filters = get_filters_from_form(
         brand, segment, category, channel, region, pack_type, sku
     )
 
-    log.info(f"Creating forecast for filters: {dimension_filters}")
+    log.info(f"Создание прогноза для фильтров: {dimension_filters}")
 
     try:
         forecast_result = forecasting_service.create_forecast(
@@ -102,13 +99,13 @@ async def create_forecast(
                 "plot": plot,
                 "forecast_values": forecast_values,
                 "forecast_dates": forecast_result["forecast"]["dates"],
-            }
+            },
         )
 
     except Exception as e:
-        log.error(f"Error creating forecast: {e}", exc_info=True)
+        log.error(f"Ошибка создания прогноза: {e}", exc_info=True)
         return templates.TemplateResponse(
             "partials/error.html",
-            {"request": request, "message": f"Ошибка прогнозирования: {str(e)}"},
-            status_code=400
+            {"request": request, "message": f"Ошибка прогнозирования: {e!s}"},
+            status_code=400,
         )

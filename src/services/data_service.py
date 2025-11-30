@@ -8,27 +8,23 @@ log = logging.getLogger("uvicorn.error")
 
 
 class DataService:
-    def __init__(self, data_path: str = None):
+    def __init__(self, data_path: str = None) -> None:
         self.data_path = data_path or settings.data_path
         self.data = None
         self._load_data()
 
-    def _load_data(self):
-        """Загружает данные из CSV файла"""
+    def _load_data(self) -> None:
         try:
-            log.info(f"Loading data from {self.data_path}")
+            log.info(f"Загрузка данных из {self.data_path}")
             self.data = pd.read_csv(self.data_path, parse_dates=[settings.date_column])
-            log.info(
-                f"Loaded {len(self.data)} rows, columns: {self.data.columns.tolist()}"
-            )
+            log.info(f"Загружено {len(self.data)} строк, столбцы: {self.data.columns.tolist()}")
         except Exception as e:
-            log.error(f"Error loading data: {e}", exc_info=True)
-            raise Exception(f"Error loading data from {self.data_path}: {e}")
+            log.error(f"Ошибка загрузки данных: {e}", exc_info=True)
+            raise Exception(f"Ошибка загрузки данных из {self.data_path}: {e}")
 
-    def get_available_dimensions(self) -> dict:
-        """Возвращает доступные измерения"""
+    def get_available_dimensions(self) -> dict[str, list[str]]:
         if self.data is None:
-            log.warning("Data not loaded when getting dimensions")
+            log.warning("Данные не загружены при получении измерений")
             return {}
 
         dimensions = {}
@@ -36,44 +32,40 @@ class DataService:
             if dim in self.data.columns:
                 unique_values = sorted(self.data[dim].dropna().unique().tolist())
                 dimensions[dim] = unique_values
-                log.debug(f"Dimension {dim}: {len(unique_values)} unique values")
+                log.debug(f"Измерение {dim}: {len(unique_values)} уникальных значений")
 
-        log.info(f"Available dimensions: {list(dimensions.keys())}")
+        log.info(f"Доступные измерения: {list(dimensions.keys())}")
         return dimensions
 
-    def get_time_series(self, dimension_filters: dict):
-        """Возвращает временной ряд по фильтрам"""
+    def get_time_series(self, dimension_filters: dict[str, str]) -> pd.Series:
         if self.data is None:
-            log.error("Data not loaded")
-            raise ValueError("Data not loaded")
+            log.error("Данные не загружены")
+            raise ValueError("Данные не загружены")
 
-        log.info(f"Filtering data with: {dimension_filters}")
+        log.info(f"Фильтрация данных с: {dimension_filters}")
         filtered_data = self.data.copy()
 
-        # Применяем фильтры
         for dimension, value in dimension_filters.items():
             if dimension in filtered_data.columns and value:
                 before_count = len(filtered_data)
                 filtered_data = filtered_data[filtered_data[dimension] == value]
-                log.info(
-                    f"Filter {dimension}={value}: {before_count} -> {len(filtered_data)} rows"
-                )
+                log.info(f"Фильтр {dimension}={value}: {before_count} -> {len(filtered_data)} строк")
 
         if filtered_data.empty:
-            log.error(f"No data found for filters: {dimension_filters}")
-            raise ValueError(f"No data found for filters: {dimension_filters}")
+            log.error(f"Нет данных для фильтров: {dimension_filters}")
+            raise ValueError(f"Нет данных для фильтров: {dimension_filters}")
 
-        # Агрегируем по дате и суммируем продажи
         time_series = (
             filtered_data.groupby(settings.date_column)[settings.target_column]
             .sum()
             .sort_index()
         )
-        log.info(f"Time series after grouping: {len(time_series)} unique dates")
+        log.info(f"Временной ряд после группировки: {len(time_series)} уникальных дат")
 
-        # Заполняем пропущенные даты нулями
         date_range = pd.date_range(
-            start=time_series.index.min(), end=time_series.index.max(), freq="D"
+            start=time_series.index.min(),
+            end=time_series.index.max(),
+            freq="D"
         )
         time_series = time_series.reindex(date_range, fill_value=0)
 

@@ -16,5 +16,5 @@ if __name__ == "__main__":
         host="localhost",
         port=1234,
         reload=False,
-        log_level="debug",
+        log_level="info",
     )

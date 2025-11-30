@@ -19,6 +19,7 @@ pyarrow = "^22.0.0"
 pytest = "^8.4.2"
 lightgbm = "^3.3.5"
 xgboost = "^3.1.1"
+colorlog = "^6.10.1"
 
 [tool.poetry.group.dev.dependencies]
 jupyter = "^1.0.0"

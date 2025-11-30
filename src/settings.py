@@ -1,5 +1,3 @@
-import logging
-
 from pydantic_settings import BaseSettings
 
 
@@ -24,4 +22,3 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
-log = logging.getLogger("uvicorn.error")

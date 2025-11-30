@@ -6,11 +6,15 @@ import pandas as pd
 from src.models.forecasters.time_series_forecaster import TimeSeriesStackingForecaster
 from src.services.data_service import DataService
 
-log = logging.getLogger("uvicorn.error")
+log = logging.getLogger(__name__)
 
 
 class ForecastingService:
-    def __init__(self, data_service: DataService, models_dir: str = "trained_models"):
+    def __init__(
+        self,
+        data_service: DataService,
+        models_dir: str = "trained_models"
+    ) -> None:
         self.data_service = data_service
         self.models_dir = Path(models_dir)
         self.models_dir.mkdir(exist_ok=True)
@@ -27,39 +31,30 @@ class ForecastingService:
         meta_model_alpha: float = 1.0,
         n_lags: int = 7,
         force_retrain: bool = False,
-    ):
-        """Создает прогноз для заданных фильтров"""
-        log.info(f"Creating forecast with filters: {dimension_filters}")
+    ) -> dict[str, any]:
+        log.info(f"Создание прогноза с фильтрами: {dimension_filters}")
 
         try:
-            # Получение временного ряда
             time_series = self.data_service.get_time_series(dimension_filters)
-
-            # Преобразуем в numpy array для модели
             time_series_array = time_series.values
 
-            # Инициализация модели
-            forecaster = TimeSeriesStackingForecaster(
-                meta_model_alpha=meta_model_alpha
-            )
+            forecaster = TimeSeriesStackingForecaster(meta_model_alpha=meta_model_alpha)
 
-            # Попытка загрузить существующую модель
             model_loaded = False
             if not force_retrain and self._model_exists():
                 try:
                     forecaster.load_model()
                     model_loaded = True
-                    log.info(f"Loaded model")
+                    log.info("Модель загружена из кэша")
                 except Exception as e:
-                    log.warning(f"Failed to load model: {e}. Training new model...")
+                    log.warning(f"Не удалось загрузить модель: {e}. Обучаем новую")
 
-            # Обучение новой модели, если не загружена
             if not model_loaded:
                 training_info = forecaster.fit(time_series_array, n_lags=n_lags)
                 try:
                     forecaster.save_model()
                 except Exception as e:
-                    log.error(f"Failed to save model: {e}")
+                    log.error(f"Не удалось сохранить модель: {e}")
             else:
                 training_info = {
                     "status": "loaded_from_cache",
@@ -70,7 +65,7 @@ class ForecastingService:
             try:
                 metrics = forecaster.evaluate(time_series_array, test_size=test_size)
             except Exception as e:
-                log.warning(f"Evaluation failed: {e}")
+                log.warning(f"Оценка не удалась: {e}")
                 metrics = {
                     "mae": None,
                     "rmse": None,
@@ -79,22 +74,16 @@ class ForecastingService:
                     "error": str(e),
                 }
 
-            predictions = forecaster.predict(
-                time_series_array, horizon=forecast_horizon
-            )
+            predictions = forecaster.predict(time_series_array, horizon=forecast_horizon)
 
-            # Генерация дат для прогноза
             last_date = time_series.index[-1]
             forecast_dates = [
                 (last_date + pd.Timedelta(days=i + 1)).strftime("%Y-%m-%d")
                 for i in range(forecast_horizon)
             ]
 
-            # Подготовка исторических данных для графика (последние 60 точек)
             lookback = min(60, len(time_series))
-            historical_dates = (
-                time_series.index[-lookback:].strftime("%Y-%m-%d").tolist()
-            )
+            historical_dates = time_series.index[-lookback:].strftime("%Y-%m-%d").tolist()
             historical_values = time_series.values[-lookback:].tolist()
 
             result = {
@@ -106,7 +95,10 @@ class ForecastingService:
                     "values": predictions.tolist(),
                     "horizon": forecast_horizon,
                 },
-                "historical": {"dates": historical_dates, "values": historical_values},
+                "historical": {
+                    "dates": historical_dates,
+                    "values": historical_values
+                },
                 "filters_applied": dimension_filters,
                 "data_stats": {
                     "total_points": len(time_series),
@@ -118,9 +110,10 @@ class ForecastingService:
             }
 
             log.info(
-                f"Forecast created. R²: {metrics.get('r2', 'N/A'):.3f}, MAE: {metrics.get('mae', 'N/A')}"
+                f"Прогноз создан. R2: {metrics.get('r2', 'N/A'):.3f}, MAE: {metrics.get('mae', 'N/A')}"
             )
             return result
 
         except Exception as e:
-            log.error(f"Error creating forecast: {e}", exc_info=True)
+            log.error(f"Ошибка создания прогноза: {e}", exc_info=True)
+            raise

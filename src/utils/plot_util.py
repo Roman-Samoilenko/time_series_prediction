@@ -1,14 +1,12 @@
-
 import plotly.graph_objects as go
 import plotly.io as pio
 
 
 def make_plot(
-    historical_dates,
-    historical_values,
-
-    forecast_dates,
-    forecast_values,
+    historical_dates: list[str],
+    historical_values: list[float],
+    forecast_dates: list[str],
+    forecast_values: list[float],
 ) -> str:
     fig = go.Figure()
 
@@ -18,7 +16,7 @@ def make_plot(
             y=historical_values,
             mode="lines",
             name="Исторические данные",
-            line={"color": '#10b981', "width": 2},
+            line={"color": "#10b981", "width": 2},
         )
     )
 
